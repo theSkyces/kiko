@@ -19,7 +19,7 @@
 }
 
 body {
-  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  font-family: 'Archivo', system-ui, -apple-system, sans-serif;
   background-color: var(--cal-bg);
   color: var(--cal-text);
   overflow-x: hidden;
