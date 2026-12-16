@@ -21,7 +21,6 @@ export type PrintOfferId = 'stickers' | 'apparel' | 'samples'
 export interface PrintOffer {
   id: PrintOfferId
   title: string
-  price: string
   description: string
   placeholder: string
   tag: string

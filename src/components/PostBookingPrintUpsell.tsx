@@ -117,7 +117,7 @@ export function PostBookingPrintUpsell({
       [
         `Pozdrav Terra Print Istra!`,
         ``,
-        `Odabrana opcija: ${activeOffer.title} (${activeOffer.price})`,
+        `Odabrana opcija: ${activeOffer.title}`,
         `Termin šišanja: ${booking.title} — ${formattedTime}`,
         `Kontakt (mob/e-mail): ${contact || '-'}`,
         `Detalji / želje: ${details || '-'}`,
@@ -156,7 +156,7 @@ export function PostBookingPrintUpsell({
             _subject: `Terra Print x The Artisan Kiko (KIKO10): ${activeOffer.title}`,
             _template: 'table',
             Kontakt: contact.trim(),
-            Opcija: `${activeOffer.title} (${activeOffer.price})`,
+            Opcija: activeOffer.title,
             Detalji: details.trim(),
             Termin_sisanja: `${booking.title} — ${formattedTime}`,
             Rezervacija_UID: booking.uid || (booking.isPreview ? 'PREGLED' : 'Cal.com'),
@@ -372,10 +372,7 @@ export function PostBookingPrintUpsell({
                   </p>
                 </button>
 
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#ece3d4]/10 pt-2.5">
-                  <span className="font-mono-terra text-xs font-bold text-[#dd8a5b]">
-                    {offer.price}
-                  </span>
+                <div className="mt-3 border-t border-[#ece3d4]/10 pt-2.5">
                   <a
                     href={cardTerraUrl}
                     target="_blank"
@@ -388,7 +385,7 @@ export function PostBookingPrintUpsell({
                         auto_forward: false,
                       })
                     }}
-                    className="inline-flex items-center gap-1 text-[11px] font-medium text-[#ece3d4]/85 transition hover:text-[#dd8a5b]"
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-[#dd8a5b] transition hover:text-[#ece3d4]"
                   >
                     {forwardCfg.label}
                     <ExternalLink className="h-3 w-3" />

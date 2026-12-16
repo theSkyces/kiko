@@ -30,7 +30,6 @@ export const PRINT_OFFERS: PrintOffer[] = [
   {
     id: 'stickers',
     title: '@handle za auto/motor ili stickeri',
-    price: 'od 5,90 € / 8,90 €',
     tag: 'Najpopularnije',
     description:
       'Upiši @handle ili pošalji logo — čeka te gotovo kad dođeš na šišanje.',
@@ -40,7 +39,6 @@ export const PRINT_OFFERS: PrintOffer[] = [
   {
     id: 'apparel',
     title: 'Custom majica ili hoodie (od 1 kom)',
-    price: 'od 10,00 €',
     tag: 'DTF / Flex tisak',
     description:
       'Za tebe, ekipu ili poklon — složimo besplatan digitalni proof prije termina.',
@@ -50,7 +48,6 @@ export const PRINT_OFFERS: PrintOffer[] = [
   {
     id: 'samples',
     title: 'Pripremi uzorke na šišanju (obrt / firma / klub)',
-    price: '0 € · bez obveze',
     tag: 'Za obrte i klubove',
     description:
       'Radne majice, naljepnice za kombi ili cerade — pogledamo uzorke dok si na terminu.',
