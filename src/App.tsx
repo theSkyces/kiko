@@ -13,6 +13,7 @@ import {
 import { PostBookingPrintUpsell } from './components/PostBookingPrintUpsell'
 import { HAIRCUT_SERVICES, KIKO_AVATAR_URL } from './data/services'
 import { initCalModal } from './lib/calModal'
+import { buildTerraUrl, trackEvent } from './lib/tracking'
 import type { BookedAppointment, HaircutService } from './types'
 
 function KikoAvatar() {
@@ -56,7 +57,12 @@ export function App() {
 
   useEffect(() => {
     initCalModal(
-      (booking) => setBookedAppointment(booking),
+      (booking) => {
+        trackEvent('kiko_booking_completed', {
+          service_title: booking.title,
+        })
+        setBookedAppointment(booking)
+      },
       () => lastServiceRef.current.title,
     )
   }, [])
@@ -81,6 +87,8 @@ export function App() {
       window.setTimeout(() => setCopiedLink(false), 2000)
     })
   }
+
+  const footerTerraUrl = buildTerraUrl('/', 'booking_footer', 'footer_direct')
 
   return (
     <div className="min-h-screen bg-[#0f0f0f] text-[#fafafa]">
@@ -178,6 +186,10 @@ export function App() {
                           data-cal-config='{"layout":"month_view","theme":"dark"}'
                           onClick={() => {
                             lastServiceRef.current = service
+                            trackEvent('kiko_service_click', {
+                              service_id: service.id,
+                              service_title: service.title,
+                            })
                           }}
                           className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#fafafa] px-4 py-2.5 text-sm font-semibold text-[#141414] transition hover:bg-[#e5e5e5]"
                         >
@@ -190,6 +202,12 @@ export function App() {
                           href={`https://cal.com/${service.calLink}`}
                           target="_blank"
                           rel="noopener noreferrer"
+                          onClick={() =>
+                            trackEvent('kiko_service_click', {
+                              service_id: service.id,
+                              service_title: service.title,
+                            })
+                          }
                           className="inline-flex items-center justify-center gap-1 text-xs text-[#a3a3a3] transition hover:text-[#fafafa]"
                         >
                           Otvori na Cal.com
@@ -222,14 +240,33 @@ export function App() {
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={handleOpenPreview}
-                  className="font-mono-terra inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-[#dd8a5b]/35 bg-[#c4432a]/20 px-4 py-2.5 text-xs font-bold tracking-wide text-[#dd8a5b] uppercase transition hover:bg-[#c4432a] hover:text-[#ece3d4]"
-                >
-                  <Sparkles className="h-3.5 w-3.5" />
-                  Pogledaj ponudu tiska uz termin
-                </button>
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleOpenPreview}
+                    className="font-mono-terra inline-flex items-center justify-center gap-2 rounded-lg border border-[#dd8a5b]/35 bg-[#c4432a]/20 px-3.5 py-2.5 text-xs font-bold tracking-wide text-[#dd8a5b] uppercase transition hover:bg-[#c4432a] hover:text-[#ece3d4]"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    Pogledaj ponudu tiska uz termin
+                  </button>
+
+                  <a
+                    href={footerTerraUrl}
+                    target="_blank"
+                    rel="noopener"
+                    onClick={() =>
+                      trackEvent('terra_forward_click', {
+                        destination: '/',
+                        utm_content: 'footer_direct',
+                        auto_forward: false,
+                      })
+                    }
+                    className="font-mono-terra inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#ece3d4]/15 bg-[#100d0b] px-3.5 py-2.5 text-xs font-semibold text-[#ece3d4] transition hover:border-[#dd8a5b]/60 hover:text-[#dd8a5b]"
+                  >
+                    Idi na terraprintistra.com
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </a>
+                </div>
               </div>
             </footer>
           </div>

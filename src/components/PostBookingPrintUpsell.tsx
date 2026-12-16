@@ -1,21 +1,53 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import {
   ArrowLeft,
+  ArrowRight,
   CalendarCheck,
   CheckCircle2,
   ExternalLink,
   Instagram,
   Mail,
+  PauseCircle,
   Send,
   Sparkles,
 } from 'lucide-react'
 import { PRINT_OFFERS } from '../data/services'
+import { buildTerraUrl, trackEvent } from '../lib/tracking'
 import type { BookedAppointment, PrintOfferId } from '../types'
 
 interface PostBookingPrintUpsellProps {
   booking: BookedAppointment
   onBackToCalendar: () => void
 }
+
+const OFFER_FORWARD_PATHS: Record<
+  PrintOfferId,
+  { path: string; utmContent: string; label: string }
+> = {
+  stickers: {
+    path: '/handle-naljepnice/',
+    utmContent: 'card_handle_stickers',
+    label: 'Otvori alat na terraprintistra.com',
+  },
+  apparel: {
+    path: '/majice/',
+    utmContent: 'card_majice',
+    label: 'Otvori alat na terraprintistra.com',
+  },
+  samples: {
+    path: '/naljepnice/',
+    utmContent: 'card_naljepnice_uzorci',
+    label: 'Otvori alat na terraprintistra.com',
+  },
+}
+
+const CONFIGURATOR_LINKS = [
+  { label: '@handle naljepnice', path: '/handle-naljepnice/', content: 'config_handle' },
+  { label: 'Stickery i naljepnice', path: '/naljepnice/', content: 'config_naljepnice' },
+  { label: 'Majice i hoodice', path: '/majice/', content: 'config_majice' },
+  { label: 'Posteri i cerade', path: '/posteri/', content: 'config_posteri' },
+  { label: 'Grafike za motor', path: '/grafike-za-motor/', content: 'config_moto' },
+]
 
 function formatCroatianSlot(iso?: string): string {
   if (!iso) return 'Tvoj odabrani termin šišanja'
@@ -42,9 +74,40 @@ export function PostBookingPrintUpsell({
   const [sentState, setSentState] = useState<'idle' | 'sent' | 'fallback'>('idle')
   const [errorMsg, setErrorMsg] = useState('')
 
+  const [countdown, setCountdown] = useState<number>(10)
+  const [autoPaused, setAutoPaused] = useState<boolean>(Boolean(booking.isPreview))
+
+  useEffect(() => {
+    if (booking.isPreview || autoPaused) return
+
+    if (countdown <= 0) {
+      const targetUrl = buildTerraUrl('/', 'booking_post', 'auto_forward')
+      trackEvent('terra_forward_click', {
+        destination: '/',
+        utm_content: 'auto_forward',
+        auto_forward: true,
+      })
+      window.location.href = targetUrl
+      return
+    }
+
+    const timer = window.setTimeout(() => {
+      setCountdown((c) => c - 1)
+    }, 1000)
+
+    return () => window.clearTimeout(timer)
+  }, [autoPaused, booking.isPreview, countdown])
+
+  function pauseAutoForward() {
+    if (!autoPaused) setAutoPaused(true)
+  }
+
   const activeOffer =
     PRINT_OFFERS.find((o) => o.id === selectedOffer) ?? PRINT_OFFERS[0]
   const formattedTime = formatCroatianSlot(booking.startTime)
+
+  const primaryForwardUrl = buildTerraUrl('/', 'booking_post', 'post_booking_primary')
+  const immediateForwardUrl = buildTerraUrl('/', 'booking_post', 'auto_forward_now')
 
   const mailtoHref = (() => {
     const subject = encodeURIComponent(
@@ -66,6 +129,8 @@ export function PostBookingPrintUpsell({
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
+    pauseAutoForward()
+
     if (!contact.trim()) {
       setErrorMsg('Upiši broj mobitela ili e-mail da ti se možemo javiti s proofom.')
       return
@@ -106,6 +171,7 @@ export function PostBookingPrintUpsell({
       } | null
 
       if (response.ok && (data?.success === 'true' || data?.success === true)) {
+        trackEvent('terra_quick_lead', { offer_id: selectedOffer })
         setSentState('sent')
       } else {
         setSentState('fallback')
@@ -157,6 +223,49 @@ export function PostBookingPrintUpsell({
             Natrag na kalendar
           </button>
         </div>
+
+        {/* Auto-forward bar for real bookings / preview explanation */}
+        {booking.isPreview ? (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#ece3d4]/10 bg-[#121212] px-3.5 py-2.5 text-xs text-[#a3a3a3]">
+            <span>
+              Kod prave rezervacije šišanja stranica automatski preusmjerava na{' '}
+              <strong className="text-[#fafafa]">terraprintistra.com</strong> nakon 10s
+              (osim ako klijent krene ispunjavati brzi upit).
+            </span>
+          </div>
+        ) : !autoPaused ? (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#dd8a5b]/35 bg-[#241d18] px-4 py-3">
+            <p className="text-xs font-medium text-[#ece3d4] sm:text-sm">
+              Preusmjeravanje na{' '}
+              <strong className="text-[#dd8a5b]">terraprintistra.com</strong> za{' '}
+              <span className="font-mono-terra font-bold tabular-nums">{countdown}s</span>...
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <a
+                href={immediateForwardUrl}
+                onClick={() =>
+                  trackEvent('terra_forward_click', {
+                    destination: '/',
+                    utm_content: 'auto_forward_now',
+                    auto_forward: false,
+                  })
+                }
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#c4432a] px-3 py-1.5 text-xs font-semibold text-[#ece3d4] transition hover:bg-[#8c2d1a]"
+              >
+                Otvori odmah
+                <ArrowRight className="h-3.5 w-3.5" />
+              </a>
+              <button
+                type="button"
+                onClick={pauseAutoForward}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#ece3d4]/20 bg-[#100d0b] px-3 py-1.5 text-xs font-medium text-[#d4d4d4] transition hover:text-[#fafafa]"
+              >
+                <PauseCircle className="h-3.5 w-3.5" />
+                Ostani ovdje (brzi upit)
+              </button>
+            </div>
+          </div>
+        ) : null}
       </div>
 
       {/* Terra Print Istra Post-Booking Conversion Block */}
@@ -184,35 +293,65 @@ export function PostBookingPrintUpsell({
           </span>
         </div>
 
-        <div className="mt-5">
-          <h3 className="font-display text-2xl leading-tight tracking-wide text-[#ece3d4] uppercase sm:text-3xl">
-            POKUPI TISAK KAD DOĐEŠ NA ŠIŠANJE — BEZ POŠTARINE
-          </h3>
-          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#a99e8b]">
-            Kad već dolaziš na stolicu, možemo ti usput pripremiti naljepnice, majice ili
-            donijeti uzorke materijala. Ništa se ne tiska dok ne odobriš digitalni proof.
-          </p>
+        <div className="mt-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h3 className="font-display text-2xl leading-tight tracking-wide text-[#ece3d4] uppercase sm:text-3xl">
+              POKUPI TISAK KAD DOĐEŠ NA ŠIŠANJE — BEZ POŠTARINE
+            </h3>
+            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#a99e8b]">
+              Kad već dolaziš na stolicu, možemo ti usput pripremiti naljepnice, majice ili
+              donijeti uzorke materijala. Ništa se ne tiska dok ne odobriš digitalni proof.
+            </p>
+          </div>
+
+          <a
+            href={primaryForwardUrl}
+            target="_blank"
+            rel="noopener"
+            onClick={() => {
+              pauseAutoForward()
+              trackEvent('terra_forward_click', {
+                destination: '/',
+                utm_content: 'post_booking_primary',
+                auto_forward: false,
+              })
+            }}
+            className="font-mono-terra inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-[#ece3d4] px-4 py-3 text-xs font-bold tracking-wide text-[#100d0b] uppercase transition hover:bg-[#dd8a5b] hover:text-[#100d0b]"
+          >
+            Otvori terraprintistra.com (s Kiko preporukom)
+            <ArrowRight className="h-4 w-4" />
+          </a>
         </div>
 
         {/* 3 Quick One-Click Conversion Cards */}
         <div className="mt-6 grid gap-3 sm:grid-cols-3">
           {PRINT_OFFERS.map((offer) => {
             const isSelected = offer.id === selectedOffer
+            const forwardCfg = OFFER_FORWARD_PATHS[offer.id]
+            const cardTerraUrl = buildTerraUrl(
+              forwardCfg.path,
+              'booking_post',
+              forwardCfg.utmContent,
+            )
+
             return (
-              <button
+              <div
                 key={offer.id}
-                type="button"
-                onClick={() => {
-                  setSelectedOffer(offer.id)
-                  if (sentState !== 'idle') setSentState('idle')
-                }}
-                className={`group flex flex-col justify-between rounded-xl border p-4 text-left transition ${
+                className={`flex flex-col justify-between rounded-xl border p-4 transition ${
                   isSelected
                     ? 'border-[#c4432a] bg-[#241d18] ring-1 ring-[#c4432a]/60'
                     : 'border-[#ece3d4]/12 bg-[#100d0b]/70 hover:border-[#dd8a5b]/45 hover:bg-[#241d18]/70'
                 }`}
               >
-                <div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    pauseAutoForward()
+                    setSelectedOffer(offer.id)
+                    if (sentState !== 'idle') setSentState('idle')
+                  }}
+                  className="text-left"
+                >
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono-terra text-[10px] tracking-[0.08em] text-[#dd8a5b] uppercase">
                       {offer.tag}
@@ -231,14 +370,31 @@ export function PostBookingPrintUpsell({
                   <p className="mt-1.5 text-xs leading-relaxed text-[#a99e8b]">
                     {offer.description}
                   </p>
-                </div>
+                </button>
 
-                <div className="mt-3 border-t border-[#ece3d4]/10 pt-2.5">
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#ece3d4]/10 pt-2.5">
                   <span className="font-mono-terra text-xs font-bold text-[#dd8a5b]">
                     {offer.price}
                   </span>
+                  <a
+                    href={cardTerraUrl}
+                    target="_blank"
+                    rel="noopener"
+                    onClick={() => {
+                      pauseAutoForward()
+                      trackEvent('terra_forward_click', {
+                        destination: forwardCfg.path,
+                        utm_content: forwardCfg.utmContent,
+                        auto_forward: false,
+                      })
+                    }}
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-[#ece3d4]/85 transition hover:text-[#dd8a5b]"
+                  >
+                    {forwardCfg.label}
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
                 </div>
-              </button>
+              </div>
             )
           })}
         </div>
@@ -311,7 +467,7 @@ export function PostBookingPrintUpsell({
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-sm font-semibold text-[#ece3d4]">
-                  Dodaj uz svoj termin:{' '}
+                  Brzi upit uz termin:{' '}
                   <span className="text-[#dd8a5b]">{activeOffer.title}</span>
                 </p>
                 <span className="font-mono-terra text-[11px] text-[#a99e8b]">
@@ -332,7 +488,11 @@ export function PostBookingPrintUpsell({
                     type="text"
                     required
                     value={contact}
-                    onChange={(e) => setContact(e.target.value)}
+                    onFocus={pauseAutoForward}
+                    onChange={(e) => {
+                      pauseAutoForward()
+                      setContact(e.target.value)
+                    }}
                     placeholder="Npr. Marko · 091 123 4567 ili marko@mail.com"
                     className="w-full rounded-lg border border-[#ece3d4]/15 bg-[#1a1512] px-3 py-2.5 text-sm text-[#ece3d4] placeholder-[#a99e8b]/60 outline-none transition focus:border-[#c4432a]"
                   />
@@ -350,7 +510,11 @@ export function PostBookingPrintUpsell({
                     required
                     rows={2}
                     value={details}
-                    onChange={(e) => setDetails(e.target.value)}
+                    onFocus={pauseAutoForward}
+                    onChange={(e) => {
+                      pauseAutoForward()
+                      setDetails(e.target.value)
+                    }}
                     placeholder={activeOffer.placeholder}
                     className="w-full resize-y rounded-lg border border-[#ece3d4]/15 bg-[#1a1512] px-3 py-2 text-sm text-[#ece3d4] placeholder-[#a99e8b]/60 outline-none transition focus:border-[#c4432a]"
                   />
@@ -388,27 +552,29 @@ export function PostBookingPrintUpsell({
           )}
         </div>
 
-        {/* Direct Web & Instagram Links */}
+        {/* Direct UTM-tracked Web Configurators & Instagram Links */}
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#ece3d4]/10 pt-4 text-xs text-[#a99e8b]">
-          <div className="flex flex-wrap items-center gap-4">
-            <a
-              href="https://www.terraprintistra.com/naljepnice"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-[#ece3d4] transition hover:text-[#dd8a5b]"
-            >
-              Konfigurator naljepnica
-              <ExternalLink className="h-3 w-3" />
-            </a>
-            <a
-              href="https://www.terraprintistra.com/majice"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-[#ece3d4] transition hover:text-[#dd8a5b]"
-            >
-              Konfigurator majica
-              <ExternalLink className="h-3 w-3" />
-            </a>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            {CONFIGURATOR_LINKS.map((item) => (
+              <a
+                key={item.path}
+                href={buildTerraUrl(item.path, 'booking_post', item.content)}
+                target="_blank"
+                rel="noopener"
+                onClick={() => {
+                  pauseAutoForward()
+                  trackEvent('terra_forward_click', {
+                    destination: item.path,
+                    utm_content: item.content,
+                    auto_forward: false,
+                  })
+                }}
+                className="inline-flex items-center gap-1 text-[#ece3d4] transition hover:text-[#dd8a5b]"
+              >
+                {item.label}
+                <ExternalLink className="h-3 w-3" />
+              </a>
+            ))}
           </div>
 
           <a
