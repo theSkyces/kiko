@@ -22,7 +22,7 @@ export const HAIRCUT_SERVICES: HaircutService[] = [
     calLink: 'theartisankiko/termin-sisanja-i-uređivanja-brade-istra',
     badge: 'Zahtijeva potvrdu',
     description:
-      'Kompletno šišanje i uređivanje brade (60 min). Nakon rezervacije dobiješ mail da zahtjev čeka potvrdu, a potvrda stiže na mail.',
+      'Termin je rezerviran tek kad ga potvrdim. Nakon rezervacije dobiješ mail da zahtjev čeka potvrdu, a kad ga potvrdim, stiže ti novi mail.',
   },
 ]
 
