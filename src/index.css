@@ -1,0 +1,38 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+  --cal-bg: #0f0f0f;
+  --cal-card: #171717;
+  --cal-subtle: #262626;
+  --cal-text: #fafafa;
+  --cal-muted: #a3a3a3;
+  --terra-ink: #100d0b;
+  --terra-card: #1a1512;
+  --terra-card-2: #241d18;
+  --terra-bone: #ece3d4;
+  --terra-bone-dim: #a99e8b;
+  --terra: #c4432a;
+  --terra-deep: #8c2d1a;
+  --clay: #dd8a5b;
+  --olive: #2f4a35;
+}
+
+body {
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  background-color: var(--cal-bg);
+  color: var(--cal-text);
+  overflow-x: hidden;
+}
+
+.font-display {
+  font-family: 'Anton', 'Arial Narrow', sans-serif;
+}
+
+.font-body-terra {
+  font-family: 'Archivo', 'Inter', system-ui, sans-serif;
+}
+
+.font-mono-terra {
+  font-family: 'Space Mono', ui-monospace, monospace;
+}
