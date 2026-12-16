@@ -193,6 +193,7 @@ export function App() {
             {/* Live Cal.com Inline Calendar */}
             <section aria-label="Kalendar slobodnih termina">
               <CalEmbed
+                key={selectedService.id}
                 service={selectedService}
                 onBookingSuccess={(booking) => setBookedAppointment(booking)}
               />

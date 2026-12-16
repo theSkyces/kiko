@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { ExternalLink, Loader2 } from 'lucide-react'
 import type { BookedAppointment, HaircutService } from '../types'
 
+let embedCounter = 0
+
 interface CalApi {
   (cmd: string, ...args: unknown[]): void
   ns?: Record<string, CalApi>
@@ -15,51 +17,53 @@ declare global {
   }
 }
 
-function ensureCalScript(): Promise<void> {
-  return new Promise((resolve, reject) => {
-    if (window.Cal?.loaded) {
-      resolve()
-      return
-    }
+function initCalBootstrap() {
+  if (window.Cal) return
 
-    if (!window.Cal) {
-      const calQueue: CalApi = function (...args: unknown[]) {
-        const q = (calQueue.q = calQueue.q || [])
-        q.push(args)
-      } as CalApi
-      calQueue.ns = {}
-      calQueue.q = []
-      window.Cal = calQueue
-    }
+  const C = window as unknown as {
+    Cal?: CalApi
+    document: Document
+  }
+  const A = 'https://app.cal.com/embed/embed.js'
+  const L = 'init'
 
-    const existing = document.querySelector<HTMLScriptElement>(
-      'script[data-cal-embed="true"]',
-    )
-    if (existing) {
-      if (window.Cal?.loaded) {
-        resolve()
+  const p = (a: { q?: unknown[][] }, ar: unknown) => {
+    a.q = a.q || []
+    a.q.push(ar as unknown[])
+  }
+
+  const d = C.document
+  C.Cal =
+    C.Cal ||
+    (function (...args: unknown[]) {
+      const cal = C.Cal!
+      if (!cal.loaded) {
+        cal.ns = {}
+        cal.q = cal.q || []
+        const script = d.createElement('script')
+        script.src = A
+        script.async = true
+        d.head.appendChild(script)
+        cal.loaded = true
+      }
+      if (args[0] === L) {
+        const api = ((...subArgs: unknown[]) => {
+          p(api, subArgs)
+        }) as CalApi
+        const namespace = args[1]
+        api.q = api.q || []
+        if (typeof namespace === 'string') {
+          cal.ns = cal.ns || {}
+          cal.ns[namespace] = cal.ns[namespace] || api
+          p(cal.ns[namespace], args)
+          p(cal, ['initNamespace', namespace])
+        } else {
+          p(cal, args)
+        }
         return
       }
-      existing.addEventListener('load', () => resolve(), { once: true })
-      existing.addEventListener('error', () => reject(new Error('Cal embed load error')), {
-        once: true,
-      })
-      return
-    }
-
-    const script = document.createElement('script')
-    script.src = 'https://app.cal.com/embed/embed.js'
-    script.async = true
-    script.dataset.calEmbed = 'true'
-    script.onload = () => {
-      if (window.Cal) {
-        window.Cal.loaded = true
-      }
-      resolve()
-    }
-    script.onerror = () => reject(new Error('Cal embed load error'))
-    document.head.appendChild(script)
-  })
+      p(cal, args)
+    } as CalApi)
 }
 
 interface CalEmbedProps {
@@ -79,91 +83,114 @@ export function CalEmbed({ service, onBookingSuccess }: CalEmbedProps) {
     const container = containerRef.current
     if (!container) return
 
+    embedCounter += 1
+    const seq = embedCounter
+    const instanceNs = `${service.namespace}-${seq}`
+    const mountId = `cal-inline-${instanceNs}`
+
     setStatus('loading')
     container.innerHTML = ''
 
-    const mountId = `cal-inline-${service.namespace}`
     const inner = document.createElement('div')
     inner.id = mountId
     inner.style.width = '100%'
-    inner.style.minHeight = '620px'
+    inner.style.minHeight = '640px'
+    inner.style.overflow = 'auto'
     container.appendChild(inner)
 
-    ensureCalScript()
-      .then(() => {
-        if (cancelled || !window.Cal) return
+    try {
+      initCalBootstrap()
+      const cal = window.Cal
+      if (!cal) {
+        setStatus('error')
+        return
+      }
 
-        const cal = window.Cal
-        cal('init', service.namespace, { origin: 'https://cal.com' })
+      cal('init', instanceNs, { origin: 'https://app.cal.com' })
 
-        const nsApi = cal.ns?.[service.namespace]
-        if (!nsApi) {
-          setStatus('error')
-          return
-        }
+      const nsApi = cal.ns?.[instanceNs]
+      if (!nsApi) {
+        setStatus('error')
+        return
+      }
 
-        nsApi('inline', {
-          elementOrSelector: `#${mountId}`,
-          calLink: service.calLink,
+      nsApi('inline', {
+        elementOrSelector: `#${mountId}`,
+        calLink: service.calLink,
+        layout: 'month_view',
+        config: {
           layout: 'month_view',
-          config: {
-            layout: 'month_view',
-            theme: 'dark',
-          },
-        })
-
-        nsApi('ui', {
           theme: 'dark',
-          styles: {
-            branding: { brandColor: '#fafafa' },
-          },
-          hideEventTypeDetails: false,
-          layout: 'month_view',
-        })
+        },
+      })
 
-        const handleSuccess = (event: unknown) => {
-          if (cancelled) return
-          const detail = (event as { detail?: { data?: Record<string, unknown> } })?.detail
-          const data = detail?.data ?? {}
-          onSuccessRef.current({
-            uid: typeof data.uid === 'string' ? data.uid : undefined,
-            title:
-              typeof data.title === 'string' && data.title.trim()
-                ? data.title
-                : service.title,
-            startTime:
-              typeof data.startTime === 'string'
-                ? data.startTime
-                : typeof data.date === 'string'
-                  ? data.date
-                  : undefined,
-            endTime: typeof data.endTime === 'string' ? data.endTime : undefined,
-            isPreview: false,
-          })
+      nsApi('ui', {
+        theme: 'dark',
+        styles: {
+          branding: { brandColor: '#fafafa' },
+        },
+        hideEventTypeDetails: false,
+        layout: 'month_view',
+      })
+
+      const handleSuccess = (event: unknown) => {
+        if (cancelled) return
+        const detail = (event as { detail?: { data?: Record<string, unknown> } })?.detail
+        const data = detail?.data ?? {}
+        onSuccessRef.current({
+          uid: typeof data.uid === 'string' ? data.uid : undefined,
+          title:
+            typeof data.title === 'string' && data.title.trim()
+              ? data.title
+              : service.title,
+          startTime:
+            typeof data.startTime === 'string'
+              ? data.startTime
+              : typeof data.date === 'string'
+                ? data.date
+                : undefined,
+          endTime: typeof data.endTime === 'string' ? data.endTime : undefined,
+          isPreview: false,
+        })
+      }
+
+      nsApi('on', { action: 'bookingSuccessfulV2', callback: handleSuccess })
+      nsApi('on', { action: 'bookingSuccessful', callback: handleSuccess })
+      nsApi('on', {
+        action: 'linkReady',
+        callback: () => {
+          if (!cancelled) setStatus('ready')
+        },
+      })
+
+      const checkIframeTimer = window.setInterval(() => {
+        if (cancelled) return
+        if (inner.querySelector('iframe')) {
+          setStatus('ready')
+          window.clearInterval(checkIframeTimer)
         }
+      }, 400)
 
-        nsApi('on', { action: 'bookingSuccessfulV2', callback: handleSuccess })
-        nsApi('on', { action: 'bookingSuccessful', callback: handleSuccess })
-        nsApi('on', {
-          action: 'linkReady',
-          callback: () => {
-            if (!cancelled) setStatus('ready')
-          },
-        })
+      const fallbackTimer = window.setTimeout(() => {
+        window.clearInterval(checkIframeTimer)
+        if (!cancelled && !inner.querySelector('iframe')) {
+          setStatus('error')
+        }
+      }, 10000)
 
-        window.setTimeout(() => {
-          if (!cancelled) setStatus((prev) => (prev === 'loading' ? 'ready' : prev))
-        }, 2500)
-      })
-      .catch(() => {
-        if (!cancelled) setStatus('error')
-      })
+      return () => {
+        cancelled = true
+        window.clearInterval(checkIframeTimer)
+        window.clearTimeout(fallbackTimer)
+        container.innerHTML = ''
+      }
+    } catch {
+      if (!cancelled) setStatus('error')
+    }
 
     return () => {
       cancelled = true
-      if (container) {
-        container.innerHTML = ''
-      }
+      if (container) container.innerHTML = ''
     }
   }, [service.calLink, service.namespace, service.title])
 
